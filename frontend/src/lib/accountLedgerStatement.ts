@@ -6,6 +6,8 @@
 export interface BillingLedgerRow {
   Date: string;
   InvoiceNo: string;
+  CustomerName?: string | null;
+  Company?: string | null;
   PaymentMethod?: string | null;
   PaymentReceivedDate?: string | null;
   TotalAmount?: number | string | null;

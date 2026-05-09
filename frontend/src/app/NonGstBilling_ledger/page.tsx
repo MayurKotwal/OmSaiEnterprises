@@ -471,7 +471,8 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import { AccountLedgerSection } from '@/components/AccountLedgerSection';
-import type { BillingLedgerRow } from '@/lib/accountLedgerStatement';
+import type { BillingLedgerRow, StatementPeriod } from '@/lib/accountLedgerStatement';
+import { downloadLedgerExcelCsv, printTallyLedgerPdf } from '@/lib/ledgerExport';
 
 const NonGSTBillingLedger = () => {
   // Define the LedgerData interface with flexible typing
@@ -498,6 +499,7 @@ const NonGSTBillingLedger = () => {
 
   const [ledgerData, setLedgerData] = useState<LedgerData[]>([]);
   const [statementSource, setStatementSource] = useState<BillingLedgerRow[]>([]);
+  const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('all');
   const [customerName, setCustomerName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -509,68 +511,28 @@ const NonGSTBillingLedger = () => {
 
   const router = useRouter();
 
-  // PDF export function
-  const exportToPDF = (ledgerData: LedgerData[]) => {
-    const htmlContent = `
-      <html>
-        <head>
-          <title>Non-GST Billing Ledger</title>
-          <style>
-            table { width: 100%; border-collapse: collapse; }
-            table, th, td { border: 1px solid black; }
-            th, td { padding: 8px; text-align: center; }
-          </style>
-        </head>
-        <body>
-          <h1>Non-GST Billing Ledger</h1>
-          <table>
-            <tr>
-              <th>Date</th>
-              <th>Invoice No</th>
-              <th>Customer Name</th>
-              <th>Contact No</th>
-              <th>Company</th>
-              <th>Payment Status</th>
-              <th>Payment Method</th>
-              <th>Payment received</th>
-              <th>Total Amount</th>
-              <th>Total Paid</th>
-              <th>Due</th>
-            </tr>
-            ${ledgerData
-              .map(
-                (item) => `
-              <tr>
-                <td>${item.Date || '-'}</td>
-                <td>${item.InvoiceNo || '-'}</td>
-                <td>${item.CustomerName || '-'}</td>
-                <td>${item.ContactNumber || '-'}</td>
-                <td>${item.Company || 'Om Sai Enterprises'}</td>
-                <td>${item.PaymentStatus || 'Due'}</td>
-                <td>${item.PaymentMethod || 'None'}</td>
-                <td>${item.PaymentReceivedDate || '-'}</td>
-                <td>${item.TotalAmount || 0}</td>
-                <td>${item.TotalPaid || 0}</td>
-                <td>${item.Due || 0}</td>
-              </tr>
-            `
-              )
-              .join('')}
-          </table>
-        </body>
-      </html>
-    `;
-
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.write(htmlContent);
-      printWindow.document.close();
-      printWindow.focus();
-      printWindow.print();
-      printWindow.close();
-      window.alert('PDF Exported');
+  const handleLedgerExport = () => {
+    const msg =
+      'Export account ledger (Tally style).\nType:\n  pdf — print / save as PDF\n  excel — CSV for Microsoft Excel';
+    const exportChoice = window.prompt(msg, 'pdf');
+    if (exportChoice == null) return;
+    const c = exportChoice.trim().toLowerCase();
+    if (c === 'excel' || c === 'xls' || c === 'csv') {
+      downloadLedgerExcelCsv({
+        brand: 'nongst',
+        customerName,
+        period: statementPeriod,
+        rows: statementSource,
+      });
+    } else if (c === 'pdf' || c === '') {
+      printTallyLedgerPdf({
+        brand: 'nongst',
+        customerName,
+        period: statementPeriod,
+        rows: statementSource,
+      });
     } else {
-      window.alert('Popup blocked. Please allow popups for this website.');
+      window.alert('Please type pdf or excel.');
     }
   };
 
@@ -664,6 +626,7 @@ const NonGSTBillingLedger = () => {
 
   useEffect(() => {
     setStatementSource([]);
+    setStatementPeriod('all');
   }, [customerName]);
 
   // After Add Payment: return to ledger with refreshed rows (clear status filter so Paid/Partial lines show)
@@ -747,18 +710,8 @@ const NonGSTBillingLedger = () => {
         >
           Add Payment
         </button>
-        <button
-          style={styles.payment_exportButton}
-          onClick={() => {
-            const choice = window.prompt('Enter export format: "excel" or "pdf" (or cancel)');
-            if (choice?.toLowerCase() === 'excel') {
-              window.alert('Excel export is not supported.');
-            } else if (choice?.toLowerCase() === 'pdf') {
-              exportToPDF(ledgerData);
-            }
-          }}
-        >
-          Export
+        <button style={styles.payment_exportButton} onClick={handleLedgerExport}>
+          Export ledger
         </button>
       </div>
 
@@ -851,6 +804,8 @@ const NonGSTBillingLedger = () => {
           rows={statementSource}
           customerName={customerName}
           ledgerTitle="Non-GST"
+          period={statementPeriod}
+          onPeriodChange={setStatementPeriod}
         />
       )}
 

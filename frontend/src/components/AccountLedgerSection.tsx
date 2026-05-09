@@ -25,14 +25,21 @@ interface AccountLedgerSectionProps {
   rows: BillingLedgerRow[];
   customerName: string;
   ledgerTitle: string;
+  /** When set with onPeriodChange, period is controlled by parent (e.g. for export). */
+  period?: StatementPeriod;
+  onPeriodChange?: (p: StatementPeriod) => void;
 }
 
 export function AccountLedgerSection({
   rows,
   customerName,
   ledgerTitle,
+  period: periodProp,
+  onPeriodChange,
 }: AccountLedgerSectionProps) {
-  const [period, setPeriod] = useState<StatementPeriod>('all');
+  const [internalPeriod, setInternalPeriod] = useState<StatementPeriod>('all');
+  const period = periodProp ?? internalPeriod;
+  const setPeriod = onPeriodChange ?? setInternalPeriod;
 
   const view = useMemo(
     () => buildAccountLedgerDisplay(rows, period),
