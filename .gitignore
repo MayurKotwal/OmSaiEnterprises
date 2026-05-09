@@ -39,7 +39,7 @@ Thumbs.db
 !.vscode/settings.json
 
 # --- Optional: large local DB dumps (uncomment if you do not want dumps on GitHub) ---
-# database-dump-full/*.sql
+database-dump-full/*.sql
 
 # --- Misc ---
 *.pem
