@@ -1,2 +1,46 @@
-# Local MySQL root password for import script (never commit)
+# --- Secrets & local config (never commit) ---
+.env
+.env.*
+!.env.example
+*.local
 .mysql-root-password
+
+# --- Dependencies ---
+node_modules/
+
+# --- Logs & debug ---
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Next.js (frontend) ---
+frontend/.next/
+frontend/out/
+frontend/.vercel
+frontend/*.tsbuildinfo
+
+# --- Build / coverage ---
+dist/
+build/
+coverage/
+.nyc_output/
+
+# --- OS & editors ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# --- Optional: large local DB dumps (uncomment if you do not want dumps on GitHub) ---
+# database-dump-full/*.sql
+
+# --- Misc ---
+*.pem
+.cache/
