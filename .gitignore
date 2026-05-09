@@ -1,0 +1,2 @@
+# Local MySQL root password for import script (never commit)
+.mysql-root-password
