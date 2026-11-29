@@ -112,21 +112,14 @@
 ### Database Configuration
 **File**: `config/db.cjs`
 
-```javascript
-{
-  host: "127.0.0.1",
-  user: "CarFinance",
-  password: "Chaku@MySqlBase#321$",
-  database: "carfinance"
-}
-```
+Set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` in the backend environment or an ignored local `backend/.env` file. Never commit actual credentials.
 
 ### Database Requirements
 - MySQL 8.0 or higher
 - Database user: `CarFinance`
 - Database name: `carfinance`
 
-⚠️ **Note**: Credentials are hardcoded. For production, use environment variables.
+The backend requires `DB_PASSWORD`; it does not provide a committed default password.
 
 ---
 
@@ -155,8 +148,8 @@ mysql --version     # Should be v8.0+
 ```bash
 # Create database and user (run in MySQL shell). Include 127.0.0.1 because the app connects via TCP to 127.0.0.1.
 CREATE DATABASE carfinance;
-CREATE USER 'CarFinance'@'localhost' IDENTIFIED BY 'Chaku@MySqlBase#321$';
-CREATE USER 'CarFinance'@'127.0.0.1' IDENTIFIED BY 'Chaku@MySqlBase#321$';
+CREATE USER 'CarFinance'@'localhost' IDENTIFIED BY 'REPLACE_WITH_A_LOCAL_SECRET';
+CREATE USER 'CarFinance'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_A_LOCAL_SECRET';
 GRANT ALL PRIVILEGES ON carfinance.* TO 'CarFinance'@'localhost';
 GRANT ALL PRIVILEGES ON carfinance.* TO 'CarFinance'@'127.0.0.1';
 FLUSH PRIVILEGES;
@@ -310,7 +303,7 @@ frontend/
 
 1. **Database Connection**
    - MySQL must be running locally
-   - Credentials are hardcoded (move to `.env` for production)
+   - Configure database credentials through environment variables; never commit them
    - Database auto-reconnects on connection loss
 
 2. **PDF Generation**

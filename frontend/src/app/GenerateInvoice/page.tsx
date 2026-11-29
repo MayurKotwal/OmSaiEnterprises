@@ -3,6 +3,8 @@
 
 import { useState, useEffect } from "react";
 import axios from "axios";
+import { getApiBaseUrl } from "@/lib/apiBase";
+import { decimalInputSlotProps } from "@/lib/numericFieldProps";
 import {
   Button,
   Card,
@@ -44,7 +46,7 @@ const GenerateInvoice = () => {
 
   useEffect(() => {
     axios
-      .get("http://72.61.245.17:3000/customers")
+      .get(`${getApiBaseUrl()}/customers`)
       .then((response) => {
         setCustomersList(response.data as Customer[]);
       })
@@ -83,7 +85,7 @@ const GenerateInvoice = () => {
 
   const generateInvoice = async () => {
     try {
-      const response = await axios.post("http://72.61.245.17:3000/generate-bill", {
+      const response = await axios.post(`${getApiBaseUrl()}/generate-bill`, {
         customerName: customerDetails.name,
         customerMobile: customerDetails.mobile,
         customerAddress: customerDetails.address,
@@ -216,7 +218,8 @@ const GenerateInvoice = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <TextField
                     label="Quantity"
-                    type="number"
+                    type="text"
+                    slotProps={decimalInputSlotProps}
                     value={product.quantity}
                     onChange={(e) => {
                       const updatedProducts = [...products];
@@ -227,7 +230,8 @@ const GenerateInvoice = () => {
                   />
                   <TextField
                     label="Rate"
-                    type="number"
+                    type="text"
+                    slotProps={decimalInputSlotProps}
                     value={product.rate}
                     onChange={(e) => {
                       const updatedProducts = [...products];
@@ -238,7 +242,8 @@ const GenerateInvoice = () => {
                   />
                   <TextField
                     label="GST (%)"
-                    type="number"
+                    type="text"
+                    slotProps={decimalInputSlotProps}
                     value={product.gst}
                     onChange={(e) => {
                       const updatedProducts = [...products];
@@ -249,7 +254,8 @@ const GenerateInvoice = () => {
                   />
                   <TextField
                     label="HSN Code"
-                    type="number"
+                    type="text"
+                    slotProps={{ htmlInput: { inputMode: "numeric" } }}
                     value={product.hsn}
                     onChange={(e) => {
                       const updatedProducts = [...products];

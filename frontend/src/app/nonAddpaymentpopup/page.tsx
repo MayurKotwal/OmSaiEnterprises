@@ -56,7 +56,7 @@ const NonAddPaymentPopup = () => {
 
     setSaving(true);
     try {
-      await axios.post(`${getApiBaseUrl()}/nonaddPayment`, {
+      const response = await axios.post(`${getApiBaseUrl()}/nonaddPayment`, {
         customer_id: selectedCustomer.value,
         amount: parseFloat(paymentAmount),
         method: paymentMethod,
@@ -69,7 +69,16 @@ const NonAddPaymentPopup = () => {
           customer: selectedCustomer.value as string,
         })
       );
-      window.alert('Payment saved successfully.');
+      const data = response.data as {
+        message?: string;
+        advanceRecorded?: number;
+      };
+      const msg =
+        data.message ||
+        (data.advanceRecorded && data.advanceRecorded > 0
+          ? `Advance of ₹${data.advanceRecorded.toFixed(2)} recorded (no pending invoices).`
+          : 'Payment saved successfully.');
+      window.alert(msg);
       router.push('/NonGstBilling_ledger');
     } catch (error: unknown) {
       console.error('Error adding payment:', error);

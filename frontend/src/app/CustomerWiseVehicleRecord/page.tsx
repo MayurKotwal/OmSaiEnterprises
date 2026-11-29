@@ -41,7 +41,7 @@ const CustomerWiseVehicleDetails = () => {
 
   // Fetch unique customers
   useEffect(() => {
-    fetch("http://72.61.245.17:3000/unique-customers")
+    fetch("/webbuild/api-backend/unique-customers")
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch customers");
         return res.json();
@@ -81,7 +81,7 @@ const CustomerWiseVehicleDetails = () => {
 
     setLoading(true);
 
-    const url = new URL("http://72.61.245.17:3000/cleared-details");
+    const url = new URL("/webbuild/api-backend/cleared-details", window.location.origin);
     url.searchParams.set("customer_name", selectedCustomer);
 
     if (startDate && endDate) {

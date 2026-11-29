@@ -6,6 +6,7 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { Button, Card, CardContent, CardActions, TextField, Typography } from "@mui/material";
+import { decimalInputSlotProps } from "@/lib/numericFieldProps";
 
 const GenerateQuotation = () => {
   const [isNewCustomer, setIsNewCustomer] = useState<boolean>(true);
@@ -23,7 +24,7 @@ const GenerateQuotation = () => {
 
   useEffect(() => {
     axios
-      .get("http://72.61.245.17:3000/quotation-customers")
+      .get("/webbuild/api-backend/quotation-customers")
       .then((response) => setCustomersList(response.data as any[]))
       .catch((error) => console.error("Error fetching customers:", error));
   }, []);
@@ -63,7 +64,7 @@ const GenerateQuotation = () => {
 
   const generateInvoice = async () => {
     try {
-      const response = await axios.post("http://72.61.245.17:3000/generate-quotation", {
+      const response = await axios.post("/webbuild/api-backend/generate-quotation", {
         customerName: customerDetails.name,
         customerMobile: customerDetails.mobile,
         customerAddress: customerDetails.address,
@@ -71,8 +72,8 @@ const GenerateQuotation = () => {
         termsConditions: customerDetails.termsConditions || "N/A",
         products: products.map((product) => ({
           name: product.name,
-          quantity: parseInt(product.quantity),
-          rate: parseInt(product.rate),
+          quantity: parseFloat(product.quantity),
+          rate: parseFloat(product.rate),
         })),
       });
 
@@ -182,6 +183,8 @@ const GenerateQuotation = () => {
                 />
                 <TextField
                   label="Quantity"
+                  type="text"
+                  slotProps={decimalInputSlotProps}
                   value={product.quantity}
                   onChange={(e) => {
                     const updatedProducts = [...products];
@@ -190,10 +193,11 @@ const GenerateQuotation = () => {
                   }}
                   fullWidth
                   margin="dense"
-                  type="number"
                 />
                 <TextField
                   label="Rate"
+                  type="text"
+                  slotProps={decimalInputSlotProps}
                   value={product.rate}
                   onChange={(e) => {
                     const updatedProducts = [...products];
@@ -202,7 +206,6 @@ const GenerateQuotation = () => {
                   }}
                   fullWidth
                   margin="dense"
-                  type="number"
                 />
               </CardContent>
               <CardActions>

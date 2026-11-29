@@ -38,7 +38,7 @@ const BankAccountDetails = () => {
   // Function to fetch all accounts, then filter for the current account by bankName
   const fetchAccountData = async () => {
     try {
-      const response = await fetch('http://72.61.245.17:3000/api/accounts');
+      const response = await fetch('/webbuild/api-backend/api/accounts');
       if (!response.ok) {
         const errorData = await response.json();
         console.error('Error fetching accounts:', errorData.message);
@@ -95,7 +95,7 @@ const BankAccountDetails = () => {
     };
 
     try {
-      const response = await fetch('http://72.61.245.17:3000/api/transactions', {
+      const response = await fetch('/webbuild/api-backend/api/transactions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -135,7 +135,7 @@ const BankAccountDetails = () => {
       <div className="headerContainer">
         <Image 
           className="usrimg"
-          src="/images/usericon.png" 
+          src="/webbuild/images/usericon.png"
           alt="User Icon" 
           width={50} 
           height={50} 
@@ -147,7 +147,7 @@ const BankAccountDetails = () => {
         <button className="logoutButton" onClick={() => console.log('Logout pressed')}>
           <Image 
             className="logoutimg"
-            src="/images/Logout.png" 
+            src="/webbuild/images/Logout.png"
             alt="Logout" 
             width={25} 
             height={25} 

@@ -193,7 +193,19 @@ const uploadPdf = async (req, res) => {
 
                         console.error("Error saving customer to database:", err);
 
-                        return res.status(500).send("Error saving customer to database.");
+                        if (err.code === 'ER_DUP_ENTRY' && err.sqlMessage && err.sqlMessage.includes('mobile')) {
+
+                            return res.status(409).json({ error: "DUPLICATE_MOBILE", message: "A customer with this mobile number already exists." });
+
+                        }
+
+                        if (err.code === 'ER_DUP_ENTRY' && err.sqlMessage && err.sqlMessage.includes('gstin')) {
+
+                            return res.status(409).json({ error: "DUPLICATE_GSTIN", message: "A customer with this GSTIN already exists." });
+
+                        }
+
+                        return res.status(500).json({ error: "DB_ERROR", message: "Error saving customer to database." });
 
                     }
 

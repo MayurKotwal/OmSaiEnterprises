@@ -97,7 +97,7 @@
 //   // Fetch customer names on mount
 //   const fetchCustomerNames = () => {
 //     axios
-//       .get('http://72.61.245.17:3000/nongstcustomer')
+//       .get('/webbuild/api-backend/nongstcustomer')
 //       .then((response) => {
 //         const customers = (response.data as { name: string }[]).map(
 //           (customer: { name: string }) => ({
@@ -114,7 +114,7 @@
 
 //   // Fetch ledger data with filters
 //   const fetchLedgerData = () => {
-//     let query = `http://72.61.245.17:3000/nongstbillingledger?`;
+//     let query = `/webbuild/api-backend/nongstbillingledger?`;
 
 //     if (customerName) query += `customer_name=${customerName}&`;
 //     if (startDate) query += `start_date=${startDate}&`;
@@ -471,7 +471,12 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import { AccountLedgerSection } from '@/components/AccountLedgerSection';
-import type { BillingLedgerRow, StatementPeriod } from '@/lib/accountLedgerStatement';
+import {
+  type BillingLedgerRow,
+  type BillingPaymentReceiptRow,
+  type LedgerDateRange,
+  ALL_LEDGER_DATES,
+} from '@/lib/accountLedgerStatement';
 import { downloadLedgerExcelCsv, printTallyLedgerPdf } from '@/lib/ledgerExport';
 
 const NonGSTBillingLedger = () => {
@@ -499,7 +504,8 @@ const NonGSTBillingLedger = () => {
 
   const [ledgerData, setLedgerData] = useState<LedgerData[]>([]);
   const [statementSource, setStatementSource] = useState<BillingLedgerRow[]>([]);
-  const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('all');
+  const [paymentReceipts, setPaymentReceipts] = useState<BillingPaymentReceiptRow[]>([]);
+  const [ledgerDateRange, setLedgerDateRange] = useState<LedgerDateRange>(ALL_LEDGER_DATES);
   const [customerName, setCustomerName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -521,15 +527,17 @@ const NonGSTBillingLedger = () => {
       downloadLedgerExcelCsv({
         brand: 'nongst',
         customerName,
-        period: statementPeriod,
+        dateRange: ledgerDateRange,
         rows: statementSource,
+        paymentReceipts,
       });
     } else if (c === 'pdf' || c === '') {
       printTallyLedgerPdf({
         brand: 'nongst',
         customerName,
-        period: statementPeriod,
+        dateRange: ledgerDateRange,
         rows: statementSource,
+        paymentReceipts,
       });
     } else {
       window.alert('Please type pdf or excel.');
@@ -569,22 +577,29 @@ const NonGSTBillingLedger = () => {
       .catch((error) => console.error('Error fetching ledger data:', error));
   };
 
-  const fetchStatementSource = () => {
-    if (!customerName) {
+  const loadAccountLedgerData = (name: string) => {
+    if (!name) {
       setStatementSource([]);
+      setPaymentReceipts([]);
       return;
     }
     const base = getApiBaseUrl();
-    const q = `${base}/nongstbillingledger?customer_name=${encodeURIComponent(customerName)}&`;
-    axios
-      .get(q)
-      .then((response) => {
-        setStatementSource(response.data as BillingLedgerRow[]);
+    const ledgerQ = `${base}/nongstbillingledger?customer_name=${encodeURIComponent(name)}&`;
+    const paymentsQ = `${base}/billing-payment-lines?ledger_type=nongst&customer_name=${encodeURIComponent(name)}`;
+    Promise.all([
+      axios.get(ledgerQ),
+      axios.get(paymentsQ),
+    ])
+      .then(([ledgerRes, payRes]) => {
+        setStatementSource(ledgerRes.data as BillingLedgerRow[]);
+        setPaymentReceipts(payRes.data as BillingPaymentReceiptRow[]);
       })
       .catch((error) => {
-        console.error('Error fetching statement ledger data:', error);
+        console.error('Error fetching account ledger data:', error);
       });
   };
+
+  const fetchStatementSource = () => loadAccountLedgerData(customerName);
 
   // Calculate totals with robust type handling
   const calculateTotals = (): Totals | null => {
@@ -626,7 +641,8 @@ const NonGSTBillingLedger = () => {
 
   useEffect(() => {
     setStatementSource([]);
-    setStatementPeriod('all');
+    setPaymentReceipts([]);
+    setLedgerDateRange(ALL_LEDGER_DATES);
   }, [customerName]);
 
   // After Add Payment: return to ledger with refreshed rows (clear status filter so Paid/Partial lines show)
@@ -650,9 +666,9 @@ const NonGSTBillingLedger = () => {
         .then((response) => {
           const rows = response.data as LedgerData[];
           setLedgerData(rows);
-          setStatementSource(rows as BillingLedgerRow[]);
         })
         .catch((error) => console.error('Error fetching ledger data:', error));
+      loadAccountLedgerData(data.customer);
     } catch (e) {
       console.error(e);
     }
@@ -802,10 +818,11 @@ const NonGSTBillingLedger = () => {
       {customerName && (
         <AccountLedgerSection
           rows={statementSource}
+          paymentReceipts={paymentReceipts}
           customerName={customerName}
           ledgerTitle="Non-GST"
-          period={statementPeriod}
-          onPeriodChange={setStatementPeriod}
+          dateRange={ledgerDateRange}
+          onDateRangeChange={setLedgerDateRange}
         />
       )}
 

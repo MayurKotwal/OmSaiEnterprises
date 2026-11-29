@@ -4,6 +4,9 @@
 !.env.example
 *.local
 .mysql-root-password
+.mysql-data/
+.mysql-run/
+/May26 - Om sai/
 
 # --- Dependencies ---
 node_modules/
@@ -21,6 +24,7 @@ frontend/.next/
 frontend/out/
 frontend/.vercel
 frontend/*.tsbuildinfo
+frontend/next-env.d.ts
 
 # --- Build / coverage ---
 dist/
@@ -38,7 +42,7 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.json
 
-# --- Optional: large local DB dumps (uncomment if you do not want dumps on GitHub) ---
+# --- Local DB exports ---
 database-dump-full/*.sql
 
 # --- Misc ---

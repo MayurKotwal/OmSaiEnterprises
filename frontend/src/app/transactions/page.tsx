@@ -33,7 +33,7 @@ function TransactionsScreenContent() {
   const fetchTransactions = useCallback(async () => {
     setIsLoading(true);
     try {
-      let url = `http://72.61.245.17:3000/api/transactions?bankName=${encodeURIComponent(
+      let url = `/webbuild/api-backend/api/transactions?bankName=${encodeURIComponent(
         bankName || ""
       )}`;
       if (filter === "custom") {

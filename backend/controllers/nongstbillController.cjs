@@ -6,6 +6,8 @@ const path = require("path");
 
 const fileController = require("./nongstfilecontroller.cjs");
 
+const { applyStoredAdvanceToInvoices } = require("./billingPaymentHelpers.cjs");
+
 const fs = require('fs');
 
 const db = require("../config/db.cjs");
@@ -140,140 +142,159 @@ async function nongst_getNextInvoiceNumber() {
 
 exports.generate_nongst_Bill = async (req, res) => {
 
-    const {
+    try {
 
-        customerName,
+        const {
 
-        customerMobile,
+            customerName,
 
-        customerAddress,
+            customerMobile,
 
-        // customerGstin,
+            customerAddress,
 
-        products,
+            // customerGstin,
 
-    } = req.body;
+            products,
 
-
-    // Validate that all required fields are present in the request body
-
-    if (
-
-        !customerName ||
-
-        !customerMobile ||
-
-        !customerAddress ||
-
-        // !customerGstin ||
-
-        !products
-
-    ) {
-
-        return res.status(400).json({ error: "Invalid request data" }); // Return error if any required data is missing
-
-    }
+        } = req.body;
 
 
-    // Trim extra spaces from customerName
+        // Validate that all required fields are present in the request body
 
-    const trimmedCustomerName = customerName.trim();
+        if (
 
+            !customerName ||
 
-    // Calculate total, GST, and other necessary values for the bill
+            !customerMobile ||
 
-    let total = 0;
+            !customerAddress ||
 
-    products.forEach((product) => {
+            // !customerGstin ||
 
-        total += product.quantity * product.rate; // Calculate total based on quantity and rate
+            !products
 
-    });
+        ) {
 
-
-    const gstRate = 0.18; // Define GST rate as 18%
-
-    const cgst = (total * gstRate) / 2; // Calculate CGST (half of total GST)
-
-    const sgst = (total * gstRate) / 2; // Calculate SGST (half of total GST)
-
-    const totalIncludingGST = total; // Calculate total amount including GST
-
-
-    // Add the current date as the invoice date
-
-    let invoiceDate = new Date(); // Get the current date as a valid Date object
-
-
-    /**
-
-     * Function to format the date in dd/mm/yyyy format.
-
-     *
-
-     * @param {Date} date - The Date object to be formatted.
-
-     * @returns {string} - Formatted date in dd/mm/yyyy format.
-
-     */
-
-    function formatDate(date) {
-
-        if (!(date instanceof Date) || isNaN(date)) {
-
-            throw new Error("Invalid date object"); // Validate if the input is a valid Date object
+            return res.status(400).json({ error: "Invalid request data" }); // Return error if any required data is missing
 
         }
 
 
-        const day = String(date.getDate()).padStart(2, "0"); // Ensure day is two digits
+        // Trim extra spaces from customerName
 
-        const month = String(date.getMonth() + 1).padStart(2, "0"); // Month is 0-based, so add 1
-
-        const year = date.getFullYear(); // Get the full year
-
-        return `${day}/${month}/${year}`; // Return formatted date
-
-    }
+        const trimmedCustomerName = customerName.trim();
 
 
-    try {
+        if (!Array.isArray(products) || products.length === 0) {
 
-        const formattedInvoiceDate = formatDate(invoiceDate); // Format the invoice date
+            return res.status(400).json({ error: "At least one product is required" });
 
-        // console.log(formattedInvoiceDate); // Output will be in dd/mm/yyyy format
-
-        invoiceDate = formattedInvoiceDate; // Assign the formatted date to invoiceDate
-
-    } catch (error) {
-
-        console.error(error.message); // Log any errors that occur during date formatting
-
-    }
+        }
 
 
-    nongst_invoiceNo = await nongst_getNextInvoiceNumber();
+        // Calculate total, GST, and other necessary values for the bill
+
+        let total = 0;
+
+        products.forEach((product) => {
+
+            total += product.quantity * product.rate; // Calculate total based on quantity and rate
+
+        });
 
 
-    // invoiceNo = await getNextInvoiceNumber();
+        if (isNaN(total)) {
 
-     // Insert into gstBillingLedger after customer insertion or check
+            return res.status(400).json({ error: "Invalid product quantities or rates" });
 
-     db.promise().query(
-
-        `INSERT INTO nongstBillingLedger (Date, InvoiceNo, CustomerName, ContactNumber, Company, PaymentStatus, PaymentMethod, TotalAmount, TotalPaid)
-
-         VALUES (NOW(), ?, ?, ?, 'OmSai Generators', 'Due', 'None', ?, 0)`,
-
-        [nongst_invoiceNo, trimmedCustomerName, customerMobile, totalIncludingGST.toFixed(2)] // Ensure TotalAmount has .00
-
-    );
+        }
 
 
-    // Render the bill template using EJS with all necessary variables
+        const gstRate = 0.18; // Define GST rate as 18%
 
-    try {
+        const cgst = (total * gstRate) / 2; // Calculate CGST (half of total GST)
+
+        const sgst = (total * gstRate) / 2; // Calculate SGST (half of total GST)
+
+        const totalIncludingGST = total; // Calculate total amount including GST
+
+
+        // Add the current date as the invoice date
+
+        let invoiceDate = new Date(); // Get the current date as a valid Date object
+
+
+        /**
+
+         * Function to format the date in dd/mm/yyyy format.
+
+         *
+
+         * @param {Date} date - The Date object to be formatted.
+
+         * @returns {string} - Formatted date in dd/mm/yyyy format.
+
+         */
+
+        function formatDate(date) {
+
+            if (!(date instanceof Date) || isNaN(date)) {
+
+                throw new Error("Invalid date object"); // Validate if the input is a valid Date object
+
+            }
+
+
+            const day = String(date.getDate()).padStart(2, "0"); // Ensure day is two digits
+
+            const month = String(date.getMonth() + 1).padStart(2, "0"); // Month is 0-based, so add 1
+
+            const year = date.getFullYear(); // Get the full year
+
+            return `${day}/${month}/${year}`; // Return formatted date
+
+        }
+
+
+        try {
+
+            const formattedInvoiceDate = formatDate(invoiceDate); // Format the invoice date
+
+            // console.log(formattedInvoiceDate); // Output will be in dd/mm/yyyy format
+
+            invoiceDate = formattedInvoiceDate; // Assign the formatted date to invoiceDate
+
+        } catch (error) {
+
+            console.error(error.message); // Log any errors that occur during date formatting
+
+        }
+
+
+        const nongst_invoiceNo = await nongst_getNextInvoiceNumber();
+
+
+        // invoiceNo = await getNextInvoiceNumber();
+
+        // Insert into gstBillingLedger after customer insertion or check
+
+        await db.promise().query(
+
+            `INSERT INTO nongstBillingLedger (Date, InvoiceNo, CustomerName, ContactNumber, Company, PaymentStatus, PaymentMethod, TotalAmount, TotalPaid)
+
+             VALUES (NOW(), ?, ?, ?, 'OmSai Generators', 'Due', 'None', ?, 0)`,
+
+            [nongst_invoiceNo, trimmedCustomerName, customerMobile, totalIncludingGST.toFixed(2)] // Ensure TotalAmount has .00
+
+        );
+
+
+        await new Promise((resolve) => {
+            applyStoredAdvanceToInvoices("nongst", trimmedCustomerName, () => resolve());
+        });
+
+
+        // Render the bill template using EJS with all necessary variables
 
         const billHtml = await ejs.renderFile(
 
@@ -347,7 +368,11 @@ exports.generate_nongst_Bill = async (req, res) => {
 
         console.error("Error generating bill:", error); // Log errors related to bill generation
 
-        res.status(500).json({ error: "Error generating the bill" }); // Return error response in case of failure
+        if (!res.headersSent) {
+
+            res.status(500).json({ error: "Error generating the bill" }); // Return error response in case of failure
+
+        }
 
     }
 

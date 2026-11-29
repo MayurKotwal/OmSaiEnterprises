@@ -5,6 +5,8 @@
 
 import { useState, useEffect } from "react";
 import axios from "axios";
+import { getApiBaseUrl } from "@/lib/apiBase";
+import { decimalInputSlotProps } from "@/lib/numericFieldProps";
 import {
   Button,
   Card,
@@ -25,16 +27,22 @@ const GenerateNonGSTInvoice = () => {
   const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
   const [products, setProducts] = useState<{ name: string; quantity: string; rate: string }[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [fieldErrors, setFieldErrors] = useState<{ mobile?: string }>({});
+  const [submitError, setSubmitError] = useState<string>("");
+  const [submitSuccess, setSubmitSuccess] = useState<string>("");
 
   useEffect(() => {
     axios
-      .get("http://72.61.245.17:3000/nongstcustomer")
+      .get(`${getApiBaseUrl()}/nongstcustomer`)
       .then((response) => setCustomersList(response.data as any[]))
       .catch((error) => console.error("Error fetching customers:", error));
   }, []);
 
   const handleCustomerChange = (key: string, value: string) => {
     setCustomerDetails((prev) => ({ ...prev, [key]: value }));
+    // clear field-level error when user edits
+    if (key === "mobile") setFieldErrors((prev) => ({ ...prev, mobile: undefined }));
+    setSubmitError("");
   };
 
   const handleExistingCustomerSearch = () => {
@@ -61,8 +69,11 @@ const GenerateNonGSTInvoice = () => {
   };
 
   const generateInvoice = async () => {
+    setSubmitError("");
+    setSubmitSuccess("");
+    setFieldErrors({});
     try {
-      const response = await axios.post("http://72.61.245.17:3000/generate-nongst-bill", {
+      const response = await axios.post(`${getApiBaseUrl()}/generate-nongst-bill`, {
         customerName: customerDetails.name,
         customerMobile: customerDetails.mobile,
         customerAddress: customerDetails.address,
@@ -74,11 +85,15 @@ const GenerateNonGSTInvoice = () => {
       });
 
       if (response.status === 200) {
-        window.alert("Invoice generated successfully!");
+        setSubmitSuccess("Invoice generated successfully!");
       }
-    } catch (error) {
-      console.error("Error generating invoice:", error);
-      window.alert("Failed to generate invoice.");
+    } catch (error: any) {
+      const data = error?.response?.data;
+      if (error?.response?.status === 409 && data?.error === "DUPLICATE_MOBILE") {
+        setFieldErrors({ mobile: "This mobile number is already registered." });
+      } else {
+        setSubmitError(data?.message || "Failed to generate invoice. Please try again.");
+      }
     }
   };
 
@@ -105,6 +120,8 @@ const GenerateNonGSTInvoice = () => {
                 onChange={(e) => handleCustomerChange(field, e.target.value)}
                 fullWidth
                 margin="dense"
+                error={field === "mobile" && !!fieldErrors.mobile}
+                helperText={field === "mobile" ? fieldErrors.mobile : undefined}
               />
             ))}
           </CardContent>
@@ -168,6 +185,8 @@ const GenerateNonGSTInvoice = () => {
                 />
                 <TextField
                   label="Quantity"
+                  type="text"
+                  slotProps={decimalInputSlotProps}
                   value={product.quantity}
                   onChange={(e) => {
                     const updatedProducts = [...products];
@@ -176,10 +195,11 @@ const GenerateNonGSTInvoice = () => {
                   }}
                   fullWidth
                   margin="dense"
-                  type="number"
                 />
                 <TextField
                   label="Rate"
+                  type="text"
+                  slotProps={decimalInputSlotProps}
                   value={product.rate}
                   onChange={(e) => {
                     const updatedProducts = [...products];
@@ -188,7 +208,6 @@ const GenerateNonGSTInvoice = () => {
                   }}
                   fullWidth
                   margin="dense"
-                  type="number"
                 />
               </CardContent>
               <CardActions>
@@ -207,6 +226,17 @@ const GenerateNonGSTInvoice = () => {
       <Button variant="contained" onClick={generateInvoice}>
         Generate Invoice
       </Button>
+
+      {submitError && (
+        <Typography color="error" variant="body2" className="mt-3">
+          {submitError}
+        </Typography>
+      )}
+      {submitSuccess && (
+        <Typography color="success.main" variant="body2" className="mt-3">
+          {submitSuccess}
+        </Typography>
+      )}
     </div>
   );
 };

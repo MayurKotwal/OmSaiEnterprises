@@ -3,9 +3,13 @@
 import React, { useMemo, useState } from 'react';
 import {
   type BillingLedgerRow,
-  type StatementPeriod,
+  type BillingPaymentReceiptRow,
+  type LedgerDateRange,
+  ALL_LEDGER_DATES,
   buildAccountLedgerDisplay,
   formatInr,
+  ledgerPresetThisMonth,
+  ledgerPresetThisYear,
 } from '@/lib/accountLedgerStatement';
 
 const th: React.CSSProperties = {
@@ -21,29 +25,47 @@ const td: React.CSSProperties = {
   textAlign: 'center',
 };
 
+const dateInputStyle: React.CSSProperties = {
+  padding: '8px 10px',
+  borderRadius: 6,
+  border: '1px solid #ccc',
+};
+
+const presetBtnStyle: React.CSSProperties = {
+  padding: '6px 10px',
+  borderRadius: 6,
+  border: '1px solid #ccc',
+  background: '#fff',
+  cursor: 'pointer',
+  fontSize: 13,
+};
+
 interface AccountLedgerSectionProps {
   rows: BillingLedgerRow[];
+  /** Individual payment rows from billing_payment_receipt */
+  paymentReceipts?: BillingPaymentReceiptRow[];
   customerName: string;
   ledgerTitle: string;
-  /** When set with onPeriodChange, period is controlled by parent (e.g. for export). */
-  period?: StatementPeriod;
-  onPeriodChange?: (p: StatementPeriod) => void;
+  /** Controlled date range (e.g. for export). */
+  dateRange?: LedgerDateRange;
+  onDateRangeChange?: (range: LedgerDateRange) => void;
 }
 
 export function AccountLedgerSection({
   rows,
+  paymentReceipts = [],
   customerName,
   ledgerTitle,
-  period: periodProp,
-  onPeriodChange,
+  dateRange: dateRangeProp,
+  onDateRangeChange,
 }: AccountLedgerSectionProps) {
-  const [internalPeriod, setInternalPeriod] = useState<StatementPeriod>('all');
-  const period = periodProp ?? internalPeriod;
-  const setPeriod = onPeriodChange ?? setInternalPeriod;
+  const [internalRange, setInternalRange] = useState<LedgerDateRange>(ALL_LEDGER_DATES);
+  const dateRange = dateRangeProp ?? internalRange;
+  const setDateRange = onDateRangeChange ?? setInternalRange;
 
   const view = useMemo(
-    () => buildAccountLedgerDisplay(rows, period),
-    [rows, period]
+    () => buildAccountLedgerDisplay(rows, dateRange, paymentReceipts),
+    [rows, dateRange, paymentReceipts]
   );
 
   if (!customerName) {
@@ -56,23 +78,71 @@ export function AccountLedgerSection({
         Customer account ledger ({ledgerTitle})
       </h3>
       <p style={{ fontSize: 14, color: '#555', marginBottom: 12, maxWidth: 720 }}>
-        Invoices appear as credits (billed amounts). Payments appear as debits. The
-        outstanding column is a running balance (amount still receivable). Use the period
-        control to review this month, this calendar year, or full history.
+        Invoices appear as credits (billed amounts). Payments appear as debits. Closing
+        outstanding is shown below the table. Pick a start and/or end date to filter the
+        ledger; leave both empty for full history.
       </p>
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <label htmlFor="account-ledger-period">Period</label>
-        <select
-          id="account-ledger-period"
-          value={period}
-          onChange={(e) => setPeriod(e.target.value as StatementPeriod)}
-          style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid #ccc' }}
+      <div
+        style={{
+          marginBottom: 12,
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 10,
+        }}
+      >
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span>From</span>
+          <input
+            type="date"
+            aria-label="Ledger start date"
+            value={dateRange.startDate ?? ''}
+            onChange={(e) =>
+              setDateRange({
+                ...dateRange,
+                startDate: e.target.value || null,
+              })
+            }
+            style={dateInputStyle}
+          />
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span>To</span>
+          <input
+            type="date"
+            aria-label="Ledger end date"
+            value={dateRange.endDate ?? ''}
+            onChange={(e) =>
+              setDateRange({
+                ...dateRange,
+                endDate: e.target.value || null,
+              })
+            }
+            style={dateInputStyle}
+          />
+        </label>
+        <button
+          type="button"
+          style={presetBtnStyle}
+          onClick={() => setDateRange(ALL_LEDGER_DATES)}
         >
-          <option value="all">All dates</option>
-          <option value="month">This month</option>
-          <option value="year">This calendar year</option>
-        </select>
-        <span style={{ color: '#666' }}>{view.periodLabel}</span>
+          All dates
+        </button>
+        <button
+          type="button"
+          style={presetBtnStyle}
+          onClick={() => setDateRange(ledgerPresetThisMonth())}
+        >
+          This month
+        </button>
+        <button
+          type="button"
+          style={presetBtnStyle}
+          onClick={() => setDateRange(ledgerPresetThisYear())}
+        >
+          This year
+        </button>
+        <span style={{ color: '#666', width: '100%' }}>{view.periodLabel}</span>
       </div>
 
       {rows.length === 0 ? (
@@ -96,37 +166,27 @@ export function AccountLedgerSection({
                   <th style={th}>Vch no.</th>
                   <th style={th}>Debit</th>
                   <th style={th}>Credit</th>
-                  <th style={th}>Outstanding</th>
                 </tr>
               </thead>
               <tbody>
-                {view.rows.map((r) => (
-                  <tr
-                    key={r.key}
-                    style={{
-                      background:
-                        r.kind === 'opening' || r.kind === 'closing'
-                          ? '#f5f0fa'
-                          : undefined,
-                    }}
-                  >
-                    <td style={td}>{r.dateDisplay}</td>
-                    <td style={td}>{r.drCr}</td>
-                    <td style={{ ...td, textAlign: 'left' }}>{r.particulars}</td>
-                    <td style={td}>{r.vchType}</td>
-                    <td style={td}>{r.vchNo}</td>
-                    <td style={td}>{r.debit ? formatInr(r.debit) : '—'}</td>
-                    <td style={td}>{r.credit ? formatInr(r.credit) : '—'}</td>
-                    <td
+                {view.rows
+                  .filter((r) => r.kind !== 'closing')
+                  .map((r) => (
+                    <tr
+                      key={r.key}
                       style={{
-                        ...td,
-                        fontWeight: r.kind === 'closing' ? 600 : undefined,
+                        background: r.kind === 'opening' ? '#f5f0fa' : undefined,
                       }}
                     >
-                      {formatInr(r.outstanding)}
-                    </td>
-                  </tr>
-                ))}
+                      <td style={td}>{r.dateDisplay}</td>
+                      <td style={td}>{r.drCr}</td>
+                      <td style={{ ...td, textAlign: 'left' }}>{r.particulars}</td>
+                      <td style={td}>{r.vchType}</td>
+                      <td style={td}>{r.vchNo}</td>
+                      <td style={td}>{r.debit ? formatInr(r.debit) : '—'}</td>
+                      <td style={td}>{r.credit ? formatInr(r.credit) : '—'}</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
@@ -140,9 +200,14 @@ export function AccountLedgerSection({
               fontSize: 14,
             }}
           >
-            <strong>Period movements:</strong> Debit {formatInr(view.periodDebit)} · Credit{' '}
-            {formatInr(view.periodCredit)} ·{' '}
-            <strong>Closing outstanding {formatInr(view.closingOutstanding)}</strong>
+            <div>
+              <strong>Period total —</strong> Debit {formatInr(view.periodDebit)} · Credit{' '}
+              {formatInr(view.periodCredit)}
+            </div>
+            <div style={{ marginTop: 8, fontSize: 15 }}>
+              <strong>Outstanding (closing balance):</strong>{' '}
+              {formatInr(view.closingOutstanding)}
+            </div>
           </div>
         </>
       )}

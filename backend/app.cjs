@@ -238,6 +238,13 @@ app.post("/addPayment", CRUDController.addPayment);
 
 app.post("/nonaddPayment", CRUDController.nonaddPayment);
 
+app.get("/billing-advance-balance", CRUDController.getBillingAdvanceBalance);
+
+const {
+  getBillingPaymentLines,
+} = require("./controllers/billingPaymentHelpers.cjs");
+app.get("/billing-payment-lines", getBillingPaymentLines);
+
 app.delete(
   "/deleteinvoices/:customerName(*)/:encodedCreatedAt",
   CRUDController.deleteInvoice

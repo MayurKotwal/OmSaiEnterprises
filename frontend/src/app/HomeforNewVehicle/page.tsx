@@ -88,7 +88,7 @@ const Home = () => {
 
     try {
 
-      const response = await fetch('http://72.61.245.17:3000/addVehicle', {
+      const response = await fetch('/webbuild/api-backend/addVehicle', {
 
         method: 'POST',
 

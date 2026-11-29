@@ -31,7 +31,7 @@ const ViewGeneratorQuotationInvoices = () => {
 
         const response = await axios.get(
 
-          "http://72.61.245.17:3000/allgeneratorquotations"
+          "/webbuild/api-backend/allgeneratorquotations"
 
         );
 
@@ -65,7 +65,7 @@ const ViewGeneratorQuotationInvoices = () => {
 
       const response = await axios.get(
 
-        `http://72.61.245.17:3000/generator-quotations/customer/${encodeURIComponent(
+        `/webbuild/api-backend/generator-quotations/customer/${encodeURIComponent(
 
           searchName.trim()
 
@@ -103,7 +103,7 @@ const ViewGeneratorQuotationInvoices = () => {
 
     const formattedDate = encodeURIComponent(formatDateForUrl(createdAt));
 
-    const url = `http://72.61.245.17:3000/generator-quotations/${encodedCustomerName}/${formattedDate}/download`;
+    const url = `/webbuild/api-backend/generator-quotations/${encodedCustomerName}/${formattedDate}/download`;
 
 
     console.log("Download URL:", url);
@@ -123,7 +123,7 @@ const ViewGeneratorQuotationInvoices = () => {
 
         <Image
 
-          src="/images/usericon.png"
+          src="/webbuild/images/usericon.png"
 
           alt="User Icon"
 
@@ -251,4 +251,3 @@ const ViewGeneratorQuotationInvoices = () => {
 
 
 export default ViewGeneratorQuotationInvoices;
-

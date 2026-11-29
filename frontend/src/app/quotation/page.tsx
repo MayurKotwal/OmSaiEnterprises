@@ -44,7 +44,7 @@ export default function ViewQuotations() {
 
         const response = await axios.get(
 
-          "http://72.61.245.17:3000/allquotations"
+          "/webbuild/api-backend/allquotations"
 
         );
 
@@ -82,7 +82,7 @@ export default function ViewQuotations() {
 
       const response = await axios.get(
 
-        `http://72.61.245.17:3000/quotations/customer/${encodeURIComponent(
+        `/webbuild/api-backend/quotations/customer/${encodeURIComponent(
 
           searchName.trim()
 
@@ -120,7 +120,7 @@ export default function ViewQuotations() {
 
     const url =
 
-      `http://72.61.245.17:3000/quotations/${encodedCustomerName}/${formattedDate}/download`;
+      `/webbuild/api-backend/quotations/${encodedCustomerName}/${formattedDate}/download`;
 
 
     console.log("í ½í» ï¸ Download URL:", url);

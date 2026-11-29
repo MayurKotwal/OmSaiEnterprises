@@ -21,7 +21,7 @@ export default function Home() {
     <div className="flex flex-col items-center justify-center h-screen bg-white">
       {/* Logo */}
       <Image
-        src="/images/logo.jpg"
+        src="/webbuild/images/logo.jpg"
         alt="Logo"
         width={192} // Equivalent to Tailwind's w-48 (12rem = 192px)
         height={192} // Equivalent to Tailwind's h-48

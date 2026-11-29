@@ -2,6 +2,11 @@ const mysql = require("mysql2");
 
 require("dotenv").config(); 
 
+const dbPassword = process.env.DB_PASSWORD;
+
+if (!dbPassword) {
+    throw new Error("DB_PASSWORD must be set in the backend environment.");
+}
 
 let db;
 
@@ -9,14 +14,15 @@ function handleDisconnect() {
 
     db = mysql.createConnection({
 
-        host: "127.0.0.1",
+        host: process.env.DB_HOST || "127.0.0.1",
+        port: Number(process.env.DB_PORT || 3306),
         //host: "localhost",
-        user: "CarFinance",
+        user: process.env.DB_USER || "CarFinance",
         // user: "root",
 
-        password: "Chaku@MySqlBase#321$",
+        password: dbPassword,
 
-        database: "carfinance",
+        database: process.env.DB_NAME || "carfinance",
 
     });
 
@@ -65,4 +71,3 @@ handleDisconnect();
 
 
 module.exports = db;
-

@@ -1661,404 +1661,64 @@ const nongstbillingledger = async (req, res) => {
   }
 };
 
-const addPayment = async (req, res) => {
-  const { customer, method, amount, paymentReceivedDate } = req.body;
+const {
+  processBillingPayment,
+  fetchAdvanceTotal,
+} = require("./billingPaymentHelpers.cjs");
 
-  let remainingAmount = parseFloat(amount);
-
-  let paymentDateParam = null;
+function parsePaymentDateParam(paymentReceivedDate) {
   if (
     paymentReceivedDate &&
     /^\d{4}-\d{2}-\d{2}$/.test(String(paymentReceivedDate).slice(0, 10))
   ) {
-    paymentDateParam = String(paymentReceivedDate).slice(0, 10);
+    return String(paymentReceivedDate).slice(0, 10);
   }
+  return null;
+}
 
-  if (!customer || !method || isNaN(remainingAmount) || remainingAmount <= 0) {
-    if (!res.headersSent) {
-      return res.status(400).json({ error: "Invalid input data" });
-    }
-  }
-
-  db.beginTransaction((err) => {
-    if (err) {
-      console.error("Transaction start failed:", err);
-
-      if (!res.headersSent) {
-        return res.status(500).json({ error: "Transaction start failed" });
-      }
-    }
-
-    // Fetch all due invoices (FIFO order)
-
-    const fetchQuery = `
-
-
-          SELECT * FROM gstBillingLedger 
-
-
-          WHERE CustomerName = ? AND Due > 0 
-
-
-          ORDER BY Date ASC
-
-
-        `;
-
-    db.query(fetchQuery, [customer], (err, invoices) => {
-      if (err) {
-        db.rollback(() => {
-          console.error("Error fetching invoices:", err);
-
-          if (!res.headersSent) {
-            return res.status(500).json({ error: "Error fetching invoices" });
-          }
-        });
-
-        return;
-      }
-
-      if (invoices.length === 0) {
-        db.rollback(() => {
-          if (!res.headersSent) {
-            return res
-              .status(400)
-              .json({ error: "No due invoices found for this customer" });
-          }
-        });
-
-        return;
-      }
-
-      // Process payments
-
-      let updateQueries = [];
-
-      invoices.forEach((invoice) => {
-        if (remainingAmount <= 0) return;
-
-        let invoiceDue = parseFloat(invoice.Due);
-
-        let totalPaid = parseFloat(invoice.TotalPaid);
-
-        let newTotalPaid = totalPaid;
-
-        let newStatus = "Due";
-
-        if (remainingAmount >= invoiceDue) {
-          // Fully pay the invoice
-
-          newTotalPaid += invoiceDue;
-
-          remainingAmount -= invoiceDue;
-
-          newStatus = "Paid";
-        } else {
-          // Partially pay the invoice
-
-          newTotalPaid += remainingAmount;
-
-          remainingAmount = 0;
-
-          newStatus = "Partial";
-        }
-
-        // Log query parameters for debugging
-
-        // console.log('Update Params:', newTotalPaid, newStatus, method, invoice.InvoiceNo);
-
-        updateQueries.push([
-          newTotalPaid,
-          newStatus,
-          method,
-          paymentDateParam,
-          invoice.InvoiceNo,
-        ]);
-      });
-
-      if (updateQueries.length === 0) {
-        db.rollback(() => {
-          if (!res.headersSent) {
-            return res.status(400).json({ error: "No invoices to update" });
-          }
-        });
-
-        return;
-      }
-
-      // Prepare update query (exclude 'Due' from the update)
-
-      const updateQuery = `
-
-
-            UPDATE gstBillingLedger 
-
-
-            SET TotalPaid = ?, PaymentStatus = ?, PaymentMethod = ?, PaymentReceivedDate = COALESCE(?, PaymentReceivedDate) 
-
-
-            WHERE InvoiceNo = ?
-
-
-          `;
-
-      let completedQueries = 0;
-
-      updateQueries.forEach((params) => {
-        db.query(updateQuery, params, (err, result) => {
-          if (err) {
-            db.rollback(() => {
-              console.error("Error updating invoices:", err);
-
-              if (!res.headersSent) {
-                return res
-                  .status(500)
-                  .json({ error: "Error updating invoices" });
-              }
-            });
-
-            return;
-          }
-
-          // Log the result of each update query
-
-          // console.log('Update Query Result:', result);
-
-          completedQueries++;
-
-          if (completedQueries === updateQueries.length) {
-            db.commit((err) => {
-              if (err) {
-                db.rollback(() => {
-                  console.error("Transaction commit failed:", err);
-
-                  if (!res.headersSent) {
-                    return res
-                      .status(500)
-                      .json({ error: "Transaction commit failed" });
-                  }
-                });
-
-                return;
-              }
-
-              // console.log('Transaction committed successfully.');
-
-              if (!res.headersSent) {
-                res.json({
-                  message: "Payment applied successfully",
-                  remainingBalance: remainingAmount,
-                });
-              }
-            });
-          }
-        });
-      });
-    });
-  });
+const addPayment = (req, res) => {
+  const { customer, method, amount, paymentReceivedDate } = req.body;
+  processBillingPayment(
+    {
+      ledgerType: "gst",
+      customerName: customer,
+      method,
+      cashAmount: amount,
+      paymentDateParam: parsePaymentDateParam(paymentReceivedDate),
+    },
+    res
+  );
 };
 
-// Add Payment API
-
-const nonaddPayment = async (req, res) => {
+const nonaddPayment = (req, res) => {
   const { customer_id, method, amount, paymentReceivedDate } = req.body;
+  processBillingPayment(
+    {
+      ledgerType: "nongst",
+      customerName: customer_id,
+      method,
+      cashAmount: amount,
+      paymentDateParam: parsePaymentDateParam(paymentReceivedDate),
+    },
+    res
+  );
+};
 
-  let remainingAmount = parseFloat(amount);
-
-  let paymentDateParam = null;
+const getBillingAdvanceBalance = (req, res) => {
+  const { ledger_type, customer_name } = req.query;
   if (
-    paymentReceivedDate &&
-    /^\d{4}-\d{2}-\d{2}$/.test(String(paymentReceivedDate).slice(0, 10))
+    !ledger_type ||
+    !customer_name ||
+    !["gst", "nongst"].includes(String(ledger_type))
   ) {
-    paymentDateParam = String(paymentReceivedDate).slice(0, 10);
+    return res.status(400).json({ error: "ledger_type and customer_name required" });
   }
-
-  if (
-    !customer_id ||
-    !method ||
-    isNaN(remainingAmount) ||
-    remainingAmount <= 0
-  ) {
-    if (!res.headersSent) {
-      return res.status(400).json({ error: "Invalid input data" });
-    }
-  }
-
-  db.beginTransaction((err) => {
+  fetchAdvanceTotal(String(ledger_type), String(customer_name), (err, balance) => {
     if (err) {
-      console.error("Transaction start failed:", err);
-
-      if (!res.headersSent) {
-        return res.status(500).json({ error: "Transaction start failed" });
-      }
+      console.error("Error fetching advance balance:", err);
+      return res.status(500).json({ error: "Database error" });
     }
-
-    // Fetch all due invoices (FIFO order)
-
-    const fetchQuery = `
-
-
-          SELECT * FROM nongstBillingLedger 
-
-
-          WHERE CustomerName = ? AND Due > 0 
-
-
-          ORDER BY Date ASC
-
-
-        `;
-
-    db.query(fetchQuery, [customer_id], (err, invoices) => {
-      if (err) {
-        db.rollback(() => {
-          console.error("Error fetching invoices:", err);
-
-          if (!res.headersSent) {
-            return res.status(500).json({ error: "Error fetching invoices" });
-          }
-        });
-
-        return;
-      }
-
-      if (invoices.length === 0) {
-        db.rollback(() => {
-          if (!res.headersSent) {
-            return res
-              .status(400)
-              .json({ error: "No due invoices found for this customer" });
-          }
-        });
-
-        return;
-      }
-
-      // Process payments
-
-      let updateQueries = [];
-
-      invoices.forEach((invoice) => {
-        if (remainingAmount <= 0) return;
-
-        let invoiceDue = parseFloat(invoice.Due);
-
-        let totalPaid = parseFloat(invoice.TotalPaid);
-
-        let newTotalPaid = totalPaid;
-
-        let newStatus = "Due";
-
-        if (remainingAmount >= invoiceDue) {
-          // Fully pay the invoice
-
-          newTotalPaid += invoiceDue;
-
-          remainingAmount -= invoiceDue;
-
-          newStatus = "Paid";
-        } else {
-          // Partially pay the invoice
-
-          newTotalPaid += remainingAmount;
-
-          remainingAmount = 0;
-
-          newStatus = "Partial";
-        }
-
-        // Log query parameters for debugging
-
-        // console.log('Update Params:', newTotalPaid, newStatus, method, invoice.InvoiceNo);
-
-        updateQueries.push([
-          newTotalPaid,
-          newStatus,
-          method,
-          paymentDateParam,
-          invoice.InvoiceNo,
-        ]);
-      });
-
-      if (updateQueries.length === 0) {
-        db.rollback(() => {
-          if (!res.headersSent) {
-            return res.status(400).json({ error: "No invoices to update" });
-          }
-        });
-
-        return;
-      }
-
-      // Prepare update query (exclude 'Due' from the update)
-
-      const updateQuery = `
-
-
-            UPDATE nongstBillingLedger 
-
-
-            SET TotalPaid = ?, PaymentStatus = ?, PaymentMethod = ?, PaymentReceivedDate = COALESCE(?, PaymentReceivedDate) 
-
-
-            WHERE InvoiceNo = ?
-
-
-          `;
-
-      let completedQueries = 0;
-
-      updateQueries.forEach((params) => {
-        db.query(updateQuery, params, (err, result) => {
-          if (err) {
-            db.rollback(() => {
-              console.error("Error updating invoices:", err);
-
-              if (!res.headersSent) {
-                return res
-                  .status(500)
-                  .json({ error: "Error updating invoices" });
-              }
-            });
-
-            return;
-          }
-
-          // Log the result of each update query
-
-          // console.log('Update Query Result:', result);
-
-          completedQueries++;
-
-          if (completedQueries === updateQueries.length) {
-            db.commit((err) => {
-              if (err) {
-                db.rollback(() => {
-                  console.error("Transaction commit failed:", err);
-
-                  if (!res.headersSent) {
-                    return res
-                      .status(500)
-                      .json({ error: "Transaction commit failed" });
-                  }
-                });
-
-                return;
-              }
-
-              // console.log('Transaction committed successfully.');
-
-              if (!res.headersSent) {
-                res.json({
-                  message: "Payment applied successfully",
-                  remainingBalance: remainingAmount,
-                });
-              }
-            });
-          }
-        });
-      });
-    });
+    res.json({ balance });
   });
 };
 
@@ -2509,6 +2169,8 @@ module.exports = {
   addPayment,
 
   nonaddPayment,
+
+  getBillingAdvanceBalance,
 
   deleteInvoice,
 

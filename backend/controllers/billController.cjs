@@ -329,6 +329,8 @@ const path = require("path");
 
 const fileController = require("./fileController.cjs");
 
+const { applyStoredAdvanceToInvoices } = require("./billingPaymentHelpers.cjs");
+
 const fs = require('fs');
 
 const db = require("../config/db.cjs");
@@ -437,113 +439,135 @@ async function getNextInvoiceNumber() {
 
 exports.generateBill = async (req, res) => {
 
-    const {
-
-        customerName,
-
-        customerMobile,
-
-        customerAddress,
-
-        customerGstin,
-
-        products,
-
-    } = req.body;
-
-
-    if (
-
-        !customerName ||
-
-        !customerMobile ||
-
-        !customerAddress ||
-
-        !customerGstin ||
-
-        !products
-
-    ) {
-
-        return res.status(400).json({ error: "Invalid request data" });
-
-    }
-
-
-    // Trim extra spaces from customerName
-
-    const trimmedCustomerName = customerName.trim();
-
-
-    products.forEach((product, index) => {
-
-        if (isNaN(product.quantity) || isNaN(product.rate) || isNaN(product.gst)) {
-
-            console.error(`Invalid product data at index ${index}:`, product);
-
-            throw new Error(`Invalid product data at index ${index}: quantity, rate, or gst is not a number.`);
-
-        }
-
-        if (product.gst < 0 || product.gst > 100) {
-
-            throw new Error(`Invalid GST value in product at index ${index}. It must be a number between 0 and 100.`);
-
-        }
-
-    });
-
-
-    let total = 0;
-
-    let totalGST = 0;
-
-
-    products.forEach((product) => {
-
-        const productTotal = product.quantity * product.rate;
-
-        total += productTotal;
-
-        const productGST = Math.round((productTotal * parseFloat(product.gst)) / 100);
-
-        totalGST += productGST;
-
-    });
-
-
-    const cgst = Math.round(totalGST / 2);
-
-    const sgst = Math.round(totalGST / 2);
-
-    const totalIncludingGST = total + cgst + sgst;
-
-
-    if (isNaN(totalIncludingGST)) {
-
-        throw new Error("Total including GST is not a valid number.");
-
-    }
-
-
-    const invoiceNo = await getNextInvoiceNumber();
-
-
-    // Insert into gstBillingLedger
-
-    db.promise().query(
-
-        `INSERT INTO gstBillingLedger (Date, InvoiceNo, CustomerName, ContactNumber, Company, PaymentStatus, PaymentMethod, TotalAmount, TotalPaid)
-
-         VALUES (NOW(), ?, ?, ?, 'OmSai Enterprises', 'Due', 'None', ?, 0)`,
-
-        [invoiceNo, trimmedCustomerName, customerMobile, totalIncludingGST.toFixed(2)]
-
-    );
-
-
     try {
+
+        const {
+
+            customerName,
+
+            customerMobile,
+
+            customerAddress,
+
+            customerGstin,
+
+            products,
+
+        } = req.body;
+
+
+        if (
+
+            !customerName ||
+
+            !customerMobile ||
+
+            !customerAddress ||
+
+            !customerGstin ||
+
+            !products
+
+        ) {
+
+            return res.status(400).json({ error: "Invalid request data" });
+
+        }
+
+
+        // Trim extra spaces from customerName
+
+        const trimmedCustomerName = customerName.trim();
+
+
+        if (!Array.isArray(products) || products.length === 0) {
+
+            return res.status(400).json({ error: "At least one product is required" });
+
+        }
+
+
+        for (let index = 0; index < products.length; index++) {
+
+            const product = products[index];
+
+            if (isNaN(product.quantity) || isNaN(product.rate) || isNaN(product.gst)) {
+
+                console.error(`Invalid product data at index ${index}:`, product);
+
+                return res.status(400).json({
+
+                    error: `Invalid product data at index ${index}: quantity, rate, or gst is not a number.`,
+
+                });
+
+            }
+
+            if (product.gst < 0 || product.gst > 100) {
+
+                return res.status(400).json({
+
+                    error: `Invalid GST value in product at index ${index}. It must be a number between 0 and 100.`,
+
+                });
+
+            }
+
+        }
+
+
+        let total = 0;
+
+        let totalGST = 0;
+
+
+        products.forEach((product) => {
+
+            const productTotal = product.quantity * product.rate;
+
+            total += productTotal;
+
+            const productGST = Math.round((productTotal * parseFloat(product.gst)) / 100);
+
+            totalGST += productGST;
+
+        });
+
+
+        const cgst = Math.round(totalGST / 2);
+
+        const sgst = Math.round(totalGST / 2);
+
+        const totalIncludingGST = total + cgst + sgst;
+
+
+        if (isNaN(totalIncludingGST)) {
+
+            return res.status(400).json({ error: "Total including GST is not a valid number." });
+
+        }
+
+
+        const invoiceNo = await getNextInvoiceNumber();
+
+
+        // Insert into gstBillingLedger
+
+        await db.promise().query(
+
+            `INSERT INTO gstBillingLedger (Date, InvoiceNo, CustomerName, ContactNumber, Company, PaymentStatus, PaymentMethod, TotalAmount, TotalPaid)
+
+             VALUES (NOW(), ?, ?, ?, 'OmSai Enterprises', 'Due', 'None', ?, 0)`,
+
+            [invoiceNo, trimmedCustomerName, customerMobile, totalIncludingGST.toFixed(2)]
+
+        );
+
+
+        await new Promise((resolve) => {
+            applyStoredAdvanceToInvoices("gst", trimmedCustomerName, () => resolve());
+        });
+
 
         const billHtml = await ejs.renderFile(
 
@@ -567,7 +591,7 @@ exports.generateBill = async (req, res) => {
 
                 total,
 
-                gstRate: (totalGST / total) * 100,
+                gstRate: total > 0 ? (totalGST / total) * 100 : 0,
 
                 cgst: cgst.toFixed(0),
 
@@ -619,7 +643,11 @@ exports.generateBill = async (req, res) => {
 
         console.error("Error generating bill:", error);
 
-        res.status(500).json({ error: "Error generating the bill" });
+        if (!res.headersSent) {
+
+            res.status(500).json({ error: "Error generating the bill" });
+
+        }
 
     }
 

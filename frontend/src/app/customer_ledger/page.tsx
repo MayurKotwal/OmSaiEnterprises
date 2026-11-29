@@ -21,7 +21,7 @@ const CustomerLedger = () => {
     try {
       setLoading(true);
 
-      const response = await fetch("http://72.61.245.17:3000/getLedgerData");
+      const response = await fetch("/webbuild/api-backend/getLedgerData");
       const result = await response.json();
 
       if (response.ok) {
@@ -74,7 +74,7 @@ const CustomerLedger = () => {
     };
 
     try {
-      const res = await fetch("http://72.61.245.17:3000/saveCustomerLedger", {
+      const res = await fetch("/webbuild/api-backend/saveCustomerLedger", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

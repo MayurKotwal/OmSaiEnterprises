@@ -83,7 +83,7 @@ const ViewCarDetails = () => {
     const fetchVehicleDetails = async () => {
       try {
         const response = await fetch(
-          `http://72.61.245.17:3000/searchById?id=${encodeURIComponent(
+          `/webbuild/api-backend/searchById?id=${encodeURIComponent(
             vehicleId
           )}`
         );
@@ -139,7 +139,7 @@ const ViewCarDetails = () => {
     setIsLoadingSuggestions(true);
     try {
       const response = await fetch(
-        `http://72.61.245.17:3000/issued-to-customer-suggestion?name=${encodeURIComponent(query)}`
+        `/webbuild/api-backend/issued-to-customer-suggestion?name=${encodeURIComponent(query)}`
       );
       const data = await response.json();
       setCustomerSuggestions(data.customers || []);
@@ -199,7 +199,7 @@ const ViewCarDetails = () => {
       updatedCarDetails.date = date; // Always send date since it's required
 
       const response = await axios.put(
-        `http://72.61.245.17:3000/updateCarDetails/${vehicleId}`,
+        `/webbuild/api-backend/updateCarDetails/${vehicleId}`,
         updatedCarDetails
       );
 
@@ -242,7 +242,7 @@ const ViewCarDetails = () => {
       };
 
       const response = await axios.post(
-        "http://72.61.245.17:3000/saveClearedDetails",
+        "/webbuild/api-backend/saveClearedDetails",
         dataToSave
       );
 
@@ -295,7 +295,7 @@ const ViewCarDetails = () => {
     if (pendingAmount > 0) {
       try {
         const response = await axios.post(
-          "http://72.61.245.17:3000/processPendingAmount",
+          "/webbuild/api-backend/processPendingAmount",
           {
             vehicleId: vehicleId,
 

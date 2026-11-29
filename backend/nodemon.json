@@ -1,0 +1,10 @@
+{
+  "watch": ["app.cjs", "controllers", "config", "views"],
+  "ext": "js,cjs,mjs,ejs",
+  "ignore": [
+    "All_invoice_no/**",
+    "node_modules/**",
+    "**/*.json",
+    "**/*.pdf"
+  ]
+}

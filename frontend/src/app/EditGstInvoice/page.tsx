@@ -13,6 +13,7 @@ import {
   CircularProgress,
 } from "@mui/material";
 import { getApiBaseUrl } from "@/lib/apiBase";
+import { decimalInputSlotProps } from "@/lib/numericFieldProps";
 
 interface Customer {
   name: string;
@@ -215,7 +216,8 @@ export default function EditGstInvoice() {
                 <div className="grid grid-cols-2 gap-4">
                   <TextField
                     label="Quantity"
-                    type="number"
+                    type="text"
+                    slotProps={decimalInputSlotProps}
                     value={product.quantity}
                     onChange={(e) => {
                       const next = [...products];
@@ -226,7 +228,8 @@ export default function EditGstInvoice() {
                   />
                   <TextField
                     label="Rate"
-                    type="number"
+                    type="text"
+                    slotProps={decimalInputSlotProps}
                     value={product.rate}
                     onChange={(e) => {
                       const next = [...products];
@@ -237,7 +240,8 @@ export default function EditGstInvoice() {
                   />
                   <TextField
                     label="GST (%)"
-                    type="number"
+                    type="text"
+                    slotProps={decimalInputSlotProps}
                     value={product.gst}
                     onChange={(e) => {
                       const next = [...products];

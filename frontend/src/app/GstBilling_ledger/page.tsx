@@ -84,7 +84,7 @@
 //   // Fetch customer names (runs only once on mount)
 //   const fetchCustomerNames = () => {
 //     axios
-//       .get('http://72.61.245.17:3000/customers')
+//       .get('/webbuild/api-backend/customers')
 //       .then((response) => {
 //         const customers = (response.data as any[]).map((customer: any) => ({
 //           label: customer.name,
@@ -97,7 +97,7 @@
 
 //   // Fetch ledger data using the provided filters
 //   const fetchLedgerData = () => {
-//     let query = `http://72.61.245.17:3000/gstbillingledger?`;
+//     let query = `/webbuild/api-backend/gstbillingledger?`;
 //     if (customerName) query += `customer_name=${customerName}&`;
 //     if (startDate) query += `start_date=${startDate}&`;
 //     if (endDate) query += `end_date=${endDate}&`;
@@ -467,13 +467,19 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import { AccountLedgerSection } from '@/components/AccountLedgerSection';
-import type { BillingLedgerRow, StatementPeriod } from '@/lib/accountLedgerStatement';
+import {
+  type BillingLedgerRow,
+  type BillingPaymentReceiptRow,
+  type LedgerDateRange,
+  ALL_LEDGER_DATES,
+} from '@/lib/accountLedgerStatement';
 import { downloadLedgerExcelCsv, printTallyLedgerPdf } from '@/lib/ledgerExport';
 
 const GSTBillingLedger = () => {
   const [ledgerData, setLedgerData] = useState<any[]>([]);
   const [statementSource, setStatementSource] = useState<BillingLedgerRow[]>([]);
-  const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('all');
+  const [paymentReceipts, setPaymentReceipts] = useState<BillingPaymentReceiptRow[]>([]);
+  const [ledgerDateRange, setLedgerDateRange] = useState<LedgerDateRange>(ALL_LEDGER_DATES);
   const [customerName, setCustomerName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -495,15 +501,17 @@ const GSTBillingLedger = () => {
       downloadLedgerExcelCsv({
         brand: 'gst',
         customerName,
-        period: statementPeriod,
+        dateRange: ledgerDateRange,
         rows: statementSource,
+        paymentReceipts,
       });
     } else if (c === 'pdf' || c === '') {
       printTallyLedgerPdf({
         brand: 'gst',
         customerName,
-        period: statementPeriod,
+        dateRange: ledgerDateRange,
         rows: statementSource,
+        paymentReceipts,
       });
     } else {
       window.alert('Please type pdf or excel.');
@@ -545,23 +553,27 @@ const GSTBillingLedger = () => {
       });
   };
 
-  /** Full customer history (no date/status filters) for account-style ledger & opening balance */
-  const fetchStatementSource = () => {
-    if (!customerName) {
+  const loadAccountLedgerData = (name: string) => {
+    if (!name) {
       setStatementSource([]);
+      setPaymentReceipts([]);
       return;
     }
     const base = getApiBaseUrl();
-    const q = `${base}/gstbillingledger?customer_name=${encodeURIComponent(customerName)}&`;
-    axios
-      .get(q)
-      .then((response) => {
-        setStatementSource(response.data as BillingLedgerRow[]);
+    const ledgerQ = `${base}/gstbillingledger?customer_name=${encodeURIComponent(name)}&`;
+    const paymentsQ = `${base}/billing-payment-lines?ledger_type=gst&customer_name=${encodeURIComponent(name)}`;
+    Promise.all([axios.get(ledgerQ), axios.get(paymentsQ)])
+      .then(([ledgerRes, payRes]) => {
+        setStatementSource(ledgerRes.data as BillingLedgerRow[]);
+        setPaymentReceipts(payRes.data as BillingPaymentReceiptRow[]);
       })
       .catch((error) => {
-        console.error('Error fetching statement ledger data:', error);
+        console.error('Error fetching account ledger data:', error);
       });
   };
+
+  /** Full customer history for account-style ledger */
+  const fetchStatementSource = () => loadAccountLedgerData(customerName);
 
   // Calculate totals for the summary card
   const calculateTotals = () => {
@@ -596,7 +608,8 @@ const GSTBillingLedger = () => {
 
   useEffect(() => {
     setStatementSource([]);
-    setStatementPeriod('all');
+    setPaymentReceipts([]);
+    setLedgerDateRange(ALL_LEDGER_DATES);
   }, [customerName]);
 
   useEffect(() => {
@@ -619,9 +632,9 @@ const GSTBillingLedger = () => {
         .then((response) => {
           const rows = response.data as any[];
           setLedgerData(rows);
-          setStatementSource(rows as BillingLedgerRow[]);
         })
         .catch((error) => console.error('Error fetching ledger data:', error));
+      loadAccountLedgerData(data.customer);
     } catch (e) {
       console.error(e);
     }
@@ -753,10 +766,11 @@ const GSTBillingLedger = () => {
       {customerName && (
         <AccountLedgerSection
           rows={statementSource}
+          paymentReceipts={paymentReceipts}
           customerName={customerName}
           ledgerTitle="GST"
-          period={statementPeriod}
-          onPeriodChange={setStatementPeriod}
+          dateRange={ledgerDateRange}
+          onDateRangeChange={setLedgerDateRange}
         />
       )}
 
